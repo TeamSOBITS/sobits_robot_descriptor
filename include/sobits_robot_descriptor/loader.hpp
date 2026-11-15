@@ -114,6 +114,7 @@ struct GroupSpec
   std::string command_topic;
   std::string command_action;  // empty for interface "group"
   std::string state_topic;
+  Args requires_;  // `requires` is a C++20 keyword
 };
 
 struct BaseControllerSpec
@@ -443,6 +444,8 @@ inline RobotDescriptor load_file(
 
     for (const auto & g : seq(d, "groups")) {
       GroupSpec s;
+      s.requires_ = args_of(g["requires"]);
+      if (!present(s.requires_, r.args)) {continue;}
       s.name = req(g, "name", path).as<std::string>();
       s.controller = req(g, "controller", path).as<std::string>();
       s.joints = req(g, "joints", path).as<std::vector<std::string>>();

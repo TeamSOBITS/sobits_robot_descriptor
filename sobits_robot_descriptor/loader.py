@@ -173,7 +173,8 @@ def _group(g: Mapping[str, Any]) -> GroupSpec:
     return GroupSpec(
         name=g['name'], controller=g['controller'], joints=list(g['joints']),
         interface=interface, kind=g.get('kind', 'position'),
-        uncommanded_joints=list(g.get('uncommanded_joints') or []), **topics)
+        uncommanded_joints=list(g.get('uncommanded_joints') or []),
+        requires=_requires(g), **topics)
 
 
 def _opt_float(value: Any) -> float | None:
@@ -262,7 +263,7 @@ def _parse(data, prefix, args, path) -> RobotDescriptor:
         urdf=UrdfSpec(xacro=u['xacro'], urdf=u.get('urdf'), args=urdf_args),
         base_frame=data['base_frame'], odom_frame=data.get('odom_frame', 'odom'),
         joint_states_topic=data['joint_states_topic'],
-        groups=[_group(g) for g in data.get('groups') or []],
+        groups=[_group(g) for g in data.get('groups') or [] if _present(g, eff)],
         mobile_base=mobile_base, cameras=cameras, lidars=lidars, imus=imus,
         ee=ee, excluded_joints=list(data.get('excluded_joints') or []),
         prefix=prefix or '', args=eff, path=path)

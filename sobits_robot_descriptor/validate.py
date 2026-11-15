@@ -50,7 +50,7 @@ _STREAM_KEYS = {'frame', 'raw_topic', 'compressed_topic', 'info_topic',
 _ENTRY_KEYS = {
     'group': {'name', 'controller', 'interface', 'kind', 'joints',
               'uncommanded_joints', 'command_topic', 'command_action',
-              'state_topic'},
+              'state_topic', 'requires'},
     'base controller': {'name', 'controller', 'interface', 'kind', 'joints',
                         'command_topic', 'wheel_radius', 'wheel_separation',
                         'left_joints', 'right_joints'},
@@ -262,6 +262,7 @@ class _Checker:
         group_names = [g['name'] for g in groups]
         for g in groups:
             w = f'group {g["name"]!r}'
+            self.requires(g, w, urdf_args)
             self.str_key(g, 'controller', w)
             if g.get('interface') == 'diff_drive':
                 self.err(f'{w}: interface diff_drive is only valid under '
@@ -276,7 +277,10 @@ class _Checker:
             for k in ('command_topic', 'command_action', 'state_topic'):
                 self.topic(f'{w}.{k}', g.get(k), required=False)
 
-        ctrl_names = list(group_names)
+        # same name with different `requires` = variants of one group, not duplicates
+        ctrl_names = [g['name'] + (f' {sorted(g["requires"].items())}'
+                                   if isinstance(g.get('requires'), Mapping) else '')
+                      for g in groups]
         mb = d.get('mobile_base')
         base_joints: list[str] = []
         diff_joints: list[str] = []

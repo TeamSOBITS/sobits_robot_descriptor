@@ -115,6 +115,7 @@ class GroupSpec:
     command_topic: str | None = None
     command_action: str | None = None
     state_topic: str | None = None
+    requires: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
