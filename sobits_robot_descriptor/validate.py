@@ -43,7 +43,7 @@ _ROBOT_ID = re.compile(r'^[A-Za-z][A-Za-z0-9_]*$')
 _TOP_KEYS = {'schema_version', 'robot_id', 'version', 'namespace',
              'description_package', 'urdf', 'base_frame', 'odom_frame',
              'joint_states_topic', 'groups', 'mobile_base', 'sensors', 'ee',
-             'excluded_joints'}
+             'end_effectors', 'excluded_joints'}
 _REQUIRED = ('robot_id', 'namespace', 'urdf', 'base_frame', 'joint_states_topic')
 _STREAM_KEYS = {'frame', 'raw_topic', 'compressed_topic', 'info_topic',
                 'encoding', 'width', 'height', 'fps', 'points_topic', 'range_m'}
@@ -58,8 +58,9 @@ _ENTRY_KEYS = {
     'lidar': {'name', 'frame', 'scan_topic', 'points_topic', 'merged_from',
               'requires'},
     'imu': {'name', 'frame', 'topic', 'requires'},
-    'ee': {'name', 'ee_link', 'reference_frame', 'control'},
+    'ee': {'name', 'ee_link', 'reference_frame', 'control', 'requires'},
 }
+_END_EFFECTOR_KEYS = {'side', 'type', 'type_arg', 'args', 'ee'}
 
 
 def _placeholders(node: Any, where: str, out: list[str]) -> None:
@@ -374,7 +375,9 @@ class _Checker:
         for e in ees:
             w = f'ee {e["name"]!r}'
             self.str_key(e, 'ee_link', w)
-            self.str_key(e, 'reference_frame', w)
+            if 'reference_frame' in e:  # default: base_frame (a hand's TCP: the carrying robot's)
+                self.str_key(e, 'reference_frame', w)
+            self.requires(e, w, urdf_args)
             ctl = e.get('control')
             if ctl is None:
                 continue
@@ -387,6 +390,34 @@ class _Checker:
             if ctl.get('group') and ctl['group'] not in group_names:
                 self.err(f'{w}.control.group {ctl["group"]!r} is not a group '
                          f'(known: {group_names})')
+
+        hands = d.get('end_effectors') or []
+        if not isinstance(hands, list):
+            self.err('end_effectors: must be a list')
+            hands = []
+        for i, h in enumerate(hands):
+            w = f'end_effectors[{i}]'
+            if not isinstance(h, Mapping):
+                self.err(f'{w}: must be a mapping')
+                continue
+            for k in sorted(set(h) - _END_EFFECTOR_KEYS):
+                self.err(f'{w}: unknown key {k!r}')
+            if h.get('side') not in ('left', 'right'):
+                self.err(f'{w}.side must be left or right')
+            if ('type' in h) == ('type_arg' in h):
+                self.err(f'{w}: give exactly one of type (a hand descriptor id) or type_arg (a urdf arg naming it)')
+            elif 'type_arg' in h and str(h['type_arg']) not in urdf_args:
+                self.err(f"{w}.type_arg {h['type_arg']!r} is not a urdf arg (known: {sorted(urdf_args)})")
+            for k in ('args', 'ee'):
+                if k in h and not isinstance(h[k], Mapping):
+                    self.err(f'{w}.{k} must be a mapping')
+            ee_part = h.get('ee') or {}
+            if isinstance(ee_part, Mapping):
+                for k in sorted(set(ee_part) - {'reference_frame', 'control'}):
+                    self.err(f'{w}.ee: unknown key {k!r} (the TCP itself comes from the hand)')
+                ctl = ee_part.get('control')
+                if isinstance(ctl, Mapping) and ctl.get('group') and ctl['group'] not in group_names:
+                    self.err(f"{w}.ee.control.group {ctl['group']!r} is not a group (known: {group_names})")
 
         excl = self.joints_list(d.get('excluded_joints'), 'excluded_joints', False)
         for j in excl:

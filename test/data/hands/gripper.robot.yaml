@@ -1,0 +1,24 @@
+# A hand descriptor (one side per load, like en02_op / yubi): finger group, wrist camera and TCP per side.
+schema_version: 2
+robot_id: gripper
+namespace: gripper
+urdf:
+  xacro: urdf/gripper.urdf.xacro
+  args: {side: right, variant: a}
+base_frame: world
+joint_states_topic: joint_states
+groups:
+  - {name: hand_left, controller: hand_left_controller, requires: {side: left}, joints: [left_finger_joint]}
+  - {name: hand_right, controller: hand_right_controller, requires: {side: right}, joints: [right_finger_joint]}
+  - name: hand_right_b
+    controller: hand_right_b_controller
+    requires: {side: right, variant: b}
+    joints: [right_b_joint]
+sensors:
+  cameras:
+    - {name: hand_left_camera, frame: hand_left_camera_link, requires: {side: left}}
+    - {name: hand_right_camera, frame: hand_right_camera_link, requires: {side: right}}
+ee:
+  - {name: left, ee_link: hand_left_end_effector_link, requires: {side: left}}
+  - {name: right, ee_link: hand_right_end_effector_link, requires: {side: right}}
+excluded_joints: []

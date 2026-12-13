@@ -67,6 +67,13 @@ def _probe_dir(directory: Path, robot_id: str) -> list[Path]:
     return [directory / name, directory / robot_id / name]
 
 
+def _probe_any_package(prefix: Path, robot_id: str) -> list[Path]:
+    """config/<id>.robot.yaml of every package under an install prefix (descriptors outside <id>_description, e.g.
+    a hand package's floating rig)."""
+    name = f'{robot_id}.robot.yaml'
+    return sorted(prefix.glob(f'share/*/config/{name}')) + sorted(prefix.glob(f'*/share/*/config/{name}'))
+
+
 def _probe_prefix(prefix: Path, robot_id: str) -> list[Path]:
     # Merged install (<prefix>/share/<pkg>) or colcon isolated (<prefix>/<pkg>/share/<pkg>).
     pkg = f'{robot_id}_description'
@@ -119,6 +126,10 @@ def resolve_path(robot_id: str | os.PathLike,
     for var in ('AMENT_PREFIX_PATH', 'COLCON_PREFIX_PATH'):
         for entry in _env_list(var):
             if hit := first(_probe_prefix(Path(entry), rid)):
+                return hit
+    for var in ('AMENT_PREFIX_PATH', 'COLCON_PREFIX_PATH'):
+        for entry in _env_list(var):
+            if hit := first(_probe_any_package(Path(entry), rid)):
                 return hit
 
     for d in search_dirs or []:
@@ -210,10 +221,61 @@ def parse(data: Mapping[str, Any], prefix: str | None = None,
             f'Malformed descriptor{where}: {type(e).__name__}: {e}') from e
 
 
+HAND_NONE = ('', 'none')
+
+
+def expand_end_effectors(data: Mapping[str, Any], eff: Mapping[str, str],
+                         search_dirs: Iterable[str | os.PathLike] | None = None) -> dict[str, Any]:
+    """
+    Copy of a descriptor mapping with its ``end_effectors`` resolved.
+
+    Each entry names a hand descriptor (``type``, or the robot arg ``type_arg`` such as hand_left_type; none = no
+    hand) loaded with ``side`` and ``args`` (hand arg: robot arg). Its groups, cameras and ee (the TCP: only hands
+    define it) for that side are added; the entry's ``ee`` mapping adds the robot's part of the TCP entry
+    (reference_frame, default the robot's base_frame, and control).
+    """
+    out = dict(data)
+    entries = data.get('end_effectors') or []
+    if not entries:
+        return out
+    groups = list(data.get('groups') or [])
+    sensors = dict(data.get('sensors') or {})
+    cameras = list(sensors.get('cameras') or [])
+    ee = list(data.get('ee') or [])
+    for e in entries:
+        hand = _str(e['type']) if 'type' in e else eff.get(str(e['type_arg']), '')
+        if hand.lower() in HAND_NONE:
+            continue
+        hdata = read_yaml(resolve_path(hand, search_dirs))
+        hargs = {str(k): _str(v) for k, v in ((hdata.get('urdf') or {}).get('args') or {}).items()}
+        hargs['side'] = _str(e['side'])
+        for k, v in (e.get('args') or {}).items():
+            if str(v) in eff:
+                hargs[str(k)] = eff[str(v)]
+
+        def picked(entries_):
+            return [{k: v for k, v in x.items() if k != 'requires'}
+                    for x in entries_ or [] if _present(x, hargs)]
+        groups += picked(hdata.get('groups'))
+        cameras += picked((hdata.get('sensors') or {}).get('cameras'))
+        robot_part = {k: v for k, v in (e.get('ee') or {}).items() if k in ('reference_frame', 'control')}
+        for x in picked(hdata.get('ee')):
+            if x['name'] in {y['name'] for y in ee}:
+                raise DescriptorError(f"ee {x['name']!r}: defined by the robot and by hand {hand!r} "
+                                      '(the TCP belongs to the hand; give reference_frame / control in '
+                                      'end_effectors[].ee)')
+            ee.append({**x, 'reference_frame': data['base_frame'], **robot_part})
+    out['groups'], out['ee'] = groups, ee
+    sensors['cameras'] = cameras
+    out['sensors'] = sensors
+    return out
+
+
 def _parse(data, prefix, args, path) -> RobotDescriptor:
     u = data['urdf']
     urdf_args = {str(k): _str(v) for k, v in (u.get('args') or {}).items()}
     eff = {**urdf_args, **{str(k): _str(v) for k, v in (args or {}).items()}}
+    data = expand_end_effectors(data, eff)
     sensors = data.get('sensors') or {}
 
     cameras = [
@@ -245,10 +307,12 @@ def _parse(data, prefix, args, path) -> RobotDescriptor:
 
     ee = []
     for e in data.get('ee') or []:
+        if not _present(e, eff):
+            continue
         ctl = e.get('control')
         ee.append(EESpec(
             name=e['name'], ee_link=e['ee_link'],
-            reference_frame=e['reference_frame'],
+            reference_frame=e.get('reference_frame') or data['base_frame'],
             control=EEControlSpec(group=ctl['group'],
                                   command_frame=ctl['command_frame'],
                                   enable_topic=ctl['enable_topic'])

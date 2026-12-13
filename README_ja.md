@@ -35,7 +35,8 @@
 | `sensors.lidars[]` | `{name, frame, scan_topic, points_topic?, merged_from?, requires?}` | `merged_from` は他の LiDAR を指定 |
 | `sensors.imus[]` | `{name, frame, topic, requires?}` | |
 | `*.requires` | `{xacro_arg: value}` | センサーエントリは各キーが `urdf.args` と呼び出し元のオーバーライドをマージしたものと等しい場合のみ存在（大文字小文字区別なし；`true/yes/on` および `false/no/off` ブール値として比較） |
-| `ee[]` | `{name, ee_link, reference_frame, control?}` | `control {group, command_frame, enable_topic}`、`group` はグループ名である必要 |
+| `ee[]` | `{name, ee_link, reference_frame?, control?, requires?}` | TCP；`reference_frame` のデフォルトは `base_frame`；`control {group, command_frame, enable_topic}`、`group` はグループ名である必要 |
+| `end_effectors[]` | `{side, type \| type_arg, args?, ee?}` | 側ごとのハンドを参照：ハンド記述子 `type`（または urdf 引数 `type_arg` が指すもの；`none` = ハンドなし）を `side` と `args`（`{ハンド引数: ロボット引数}`）で読み、その側のグループ・カメラ・`ee` を追加。TCP はハンドのみが定義；`ee {reference_frame?, control?}` でロボット側の部分を追加（同名のロボット `ee[]` はエラー） |
 | `excluded_joints[]` | joint names | 明示的な追加；`all_excluded_joints` は全ての `mobile_base.controllers[].joints` を追加 |
 
 指定されないときの導出トピック：

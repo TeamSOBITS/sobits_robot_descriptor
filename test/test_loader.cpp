@@ -159,3 +159,30 @@ TEST(Loader, RejectsSchemaV1)
     EXPECT_NE(std::string(e.what()).find("schema_version must be 2, got 1"), std::string::npos);
   }
 }
+
+// end_effectors: a robot references its hands' descriptors (same cases as test_end_effectors.py)
+TEST(Loader, EndEffectorsByReference)
+{
+  unsetenv("AMENT_PREFIX_PATH");
+  unsetenv("COLCON_PREFIX_PATH");
+  setenv(srd::ENV_PATH, (DATA + "/hands").c_str(), 1);
+  const std::string armed = DATA + "/hands/armed.robot.yaml";
+  const auto d = srd::load_file(armed);
+  ASSERT_EQ(d.groups.size(), 3u);
+  EXPECT_EQ(d.groups.back().name, "hand_left");
+  ASSERT_EQ(d.cameras.size(), 1u);
+  ASSERT_EQ(d.ee.size(), 1u);
+  EXPECT_EQ(d.ee[0].ee_link, "hand_left_end_effector_link");
+  EXPECT_EQ(d.ee[0].reference_frame, "torso_link");
+  EXPECT_EQ(d.ee[0].control->group, "arm_left");
+
+  const auto both = srd::load_file(armed, "", {{"hand_right_type", "gripper"}});
+  EXPECT_EQ(both.groups.back().name, "hand_right_b");
+  EXPECT_EQ(both.end_effector("right").reference_frame, "base_footprint");
+  EXPECT_FALSE(both.end_effector("right").control);
+
+  const auto none = srd::load_file(armed, "", {{"hand_left_type", "none"}});
+  EXPECT_EQ(none.groups.size(), 2u);
+  EXPECT_TRUE(none.ee.empty());
+  unsetenv(srd::ENV_PATH);
+}

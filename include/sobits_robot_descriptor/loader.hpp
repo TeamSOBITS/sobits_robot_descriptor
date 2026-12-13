@@ -395,6 +395,31 @@ inline std::string resolve_path(
       if (probe(fs::path(e) / pkg / rel)) {return (fs::path(e) / pkg / rel).string();}
     }
   }
+  // config/<id>.robot.yaml of any package (e.g. a hand package's floating rig), sorted as python
+  for (const char * var : {"AMENT_PREFIX_PATH", "COLCON_PREFIX_PATH"}) {
+    for (const auto & e : detail::split_env(var)) {
+      std::vector<fs::path> hits;
+      for (const fs::path share : {fs::path(e) / "share"}) {
+        if (!fs::is_directory(share, ec)) {continue;}
+        for (const auto & pk : fs::directory_iterator(share, ec)) {
+          if (fs::is_regular_file(pk.path() / "config" / file, ec)) {hits.push_back(pk.path() / "config" / file);}
+        }
+      }
+      if (fs::is_directory(e, ec)) {
+        for (const auto & pk : fs::directory_iterator(e, ec)) {
+          const fs::path sh = pk.path() / "share";
+          if (!fs::is_directory(sh, ec)) {continue;}
+          for (const auto & pk2 : fs::directory_iterator(sh, ec)) {
+            if (fs::is_regular_file(pk2.path() / "config" / file, ec)) {
+              hits.push_back(pk2.path() / "config" / file);
+            }
+          }
+        }
+      }
+      std::sort(hits.begin(), hits.end());
+      for (const auto & h : hits) {tried.push_back(h.string()); return h.string();}
+    }
+  }
   for (const auto & d : search_dirs) {
     if (probe(fs::path(d) / file)) {return (fs::path(d) / file).string();}
     if (probe(fs::path(d) / robot_id / file)) {return (fs::path(d) / robot_id / file).string();}
@@ -404,6 +429,65 @@ inline std::string resolve_path(
   for (const auto & t : tried) {msg += "\n  " + t;}
   if (tried.empty()) {msg += "\n  (none)";}
   throw std::runtime_error(msg);
+}
+
+// Copy of a descriptor node with its end_effectors resolved (see python expand_end_effectors): each entry's hand
+// descriptor (type, or the robot arg type_arg; none = no hand) adds its groups, cameras and ee (the TCP) for `side`.
+inline YAML::Node expand_end_effectors(const YAML::Node & d, const Args & eff)
+{
+  YAML::Node out = YAML::Clone(d);
+  const YAML::Node hands = d["end_effectors"];
+  if (!hands || !hands.IsSequence() || hands.size() == 0) {return out;}
+  YAML::Node groups = detail::seq(out, "groups");
+  if (!out["sensors"] || !out["sensors"].IsMap()) {out["sensors"] = YAML::Node(YAML::NodeType::Map);}
+  YAML::Node cameras = detail::seq(out["sensors"], "cameras");
+  YAML::Node ees = detail::seq(out, "ee");
+  const std::string base = out["base_frame"].as<std::string>();
+  for (const auto & e : hands) {
+    std::string hand;
+    if (e["type"]) {
+      hand = e["type"].as<std::string>();
+    } else if (auto it = eff.find(e["type_arg"].as<std::string>()); it != eff.end()) {
+      hand = it->second;
+    }
+    if (hand.empty() || detail::norm(hand) == "none") {continue;}
+    const YAML::Node hd = YAML::LoadFile(resolve_path(hand));
+    Args hargs = detail::args_of(hd["urdf"] ? hd["urdf"]["args"] : YAML::Node());
+    hargs["side"] = e["side"].as<std::string>();
+    for (const auto & kv : (e["args"] && e["args"].IsMap()) ? e["args"] : YAML::Node(YAML::NodeType::Map)) {
+      if (auto it = eff.find(kv.second.as<std::string>()); it != eff.end()) {
+        hargs[kv.first.as<std::string>()] = it->second;
+      }
+    }
+    auto picked = [&](const YAML::Node & list, YAML::Node & into, bool is_ee) {
+        for (const auto & x : list) {
+          if (!detail::present(detail::args_of(x["requires"]), hargs)) {continue;}
+          YAML::Node c = YAML::Clone(x);
+          c.remove("requires");
+          if (is_ee) {
+            for (const auto & y : into) {
+              if (y["name"].as<std::string>() == c["name"].as<std::string>()) {
+                throw std::runtime_error("ee '" + c["name"].as<std::string>() +
+                        "': defined by the robot and by hand '" + hand + "' (the TCP belongs to the hand)");
+              }
+            }
+            c["reference_frame"] = base;
+            if (const YAML::Node part = e["ee"]; part && part.IsMap()) {
+              if (part["reference_frame"]) {c["reference_frame"] = YAML::Clone(part["reference_frame"]);}
+              if (part["control"]) {c["control"] = YAML::Clone(part["control"]);}
+            }
+          }
+          into.push_back(c);
+        }
+      };
+    picked(detail::seq(hd, "groups"), groups, false);
+    picked(detail::seq(hd["sensors"], "cameras"), cameras, false);
+    picked(detail::seq(hd, "ee"), ees, true);
+  }
+  out["groups"] = groups;
+  out["sensors"]["cameras"] = cameras;
+  out["ee"] = ees;
+  return out;
 }
 
 inline RobotDescriptor load_file(
@@ -441,6 +525,7 @@ inline RobotDescriptor load_file(
     r.base_frame = req(d, "base_frame", path).as<std::string>();
     r.odom_frame = str(d, "odom_frame", "odom");
     r.joint_states_topic = req(d, "joint_states_topic", path).as<std::string>();
+    d = expand_end_effectors(d, r.args);
 
     for (const auto & g : seq(d, "groups")) {
       GroupSpec s;
@@ -523,10 +608,11 @@ inline RobotDescriptor load_file(
     }
 
     for (const auto & e : seq(d, "ee")) {
+      if (!present(args_of(e["requires"]), r.args)) {continue;}
       EESpec s;
       s.name = req(e, "name", path).as<std::string>();
       s.ee_link = req(e, "ee_link", path).as<std::string>();
-      s.reference_frame = req(e, "reference_frame", path).as<std::string>();
+      s.reference_frame = str(e, "reference_frame", r.base_frame);
       if (const YAML::Node c = e["control"]; c && c.IsMap()) {
         s.control = EEControlSpec{
           req(c, "group", path).as<std::string>(),

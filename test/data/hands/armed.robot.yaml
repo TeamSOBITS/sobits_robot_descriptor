@@ -1,0 +1,23 @@
+# A robot carrying one hand per arm by reference (end_effectors); the TCP comes from the hand.
+schema_version: 2
+robot_id: armed
+namespace: armed
+urdf:
+  xacro: urdf/armed.urdf.xacro
+  args: {hand_left_type: gripper, hand_right_type: none, build: b}
+base_frame: base_footprint
+joint_states_topic: joint_states
+groups:
+  - {name: arm_left, controller: arm_left_controller, joints: [arm_left_joint]}
+  - {name: arm_right, controller: arm_right_controller, joints: [arm_right_joint]}
+end_effectors:
+  - side: left
+    type_arg: hand_left_type
+    args: {variant: build}
+    ee:
+      reference_frame: torso_link
+      control: {group: arm_left, command_frame: left_target_link, enable_topic: arm_left/enabled}
+  - side: right
+    type_arg: hand_right_type
+    args: {variant: build}
+excluded_joints: []

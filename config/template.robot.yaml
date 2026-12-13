@@ -100,4 +100,16 @@ ee:
       command_frame: <ee_target_frame>
       enable_topic: <group_name>/moveit_track_enabled
 
+# optional: a hand per side by reference (its groups, cameras and TCP come from the hand's own descriptor)
+end_effectors:
+  - side: left                              # left | right
+    type_arg: <xacro_arg>                   # urdf arg naming the hand descriptor (none = no hand); or type: <hand_id>
+    args: {<hand_arg>: <xacro_arg>}         # optional: hand arg taken from a robot arg
+    ee:                                     # optional: the robot's part of the TCP entry
+      reference_frame: <ee_reference_frame>
+      control:
+        group: <group_name>
+        command_frame: <ee_target_frame>
+        enable_topic: <group_name>/moveit_track_enabled
+
 excluded_joints: []                         # extra joints to drop from joint_states consumers

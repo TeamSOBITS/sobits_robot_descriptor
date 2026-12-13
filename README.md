@@ -35,7 +35,8 @@ optional frame prefix (`frame()`).
 | `sensors.lidars[]` | `{name, frame, scan_topic, points_topic?, merged_from?, requires?}` | `merged_from` names other lidars |
 | `sensors.imus[]` | `{name, frame, topic, requires?}` | |
 | `*.requires` | `{xacro_arg: value}` | sensor entry exists only when every key equals `urdf.args` merged with caller overrides (case-insensitive; `true/yes/on` and `false/no/off` compare as booleans) |
-| `ee[]` | `{name, ee_link, reference_frame, control?}` | `control {group, command_frame, enable_topic}`, `group` must be a group name |
+| `ee[]` | `{name, ee_link, reference_frame?, control?, requires?}` | the TCP; `reference_frame` defaults to `base_frame`; `control {group, command_frame, enable_topic}`, `group` must be a group name |
+| `end_effectors[]` | `{side, type \| type_arg, args?, ee?}` | a hand per side by reference: the hand descriptor `type` (or the one the urdf arg `type_arg` names; `none` = no hand) is read with `side` and `args` (`{hand_arg: robot_arg}`), and its groups, cameras and `ee` for that side are added. The TCP is the hand's only; `ee {reference_frame?, control?}` adds the robot's part (a robot `ee[]` of the same name is an error) |
 | `excluded_joints[]` | joint names | explicit extras; `all_excluded_joints` adds every `mobile_base.controllers[].joints` |
 
 Derived topics when not given:
