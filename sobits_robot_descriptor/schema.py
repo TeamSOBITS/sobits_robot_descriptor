@@ -116,6 +116,8 @@ class GroupSpec:
     command_action: str | None = None
     state_topic: str | None = None
     requires: dict[str, str] = field(default_factory=dict)
+    # named joint positions (SRDF group_state), e.g. a hand's open / close: rad or m, or 'upper' / 'lower' = URDF limit
+    states: dict[str, dict[str, float | str]] = field(default_factory=dict)
 
 
 @dataclass

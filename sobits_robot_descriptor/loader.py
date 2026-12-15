@@ -185,7 +185,12 @@ def _group(g: Mapping[str, Any]) -> GroupSpec:
         name=g['name'], controller=g['controller'], joints=list(g['joints']),
         interface=interface, kind=g.get('kind', 'position'),
         uncommanded_joints=list(g.get('uncommanded_joints') or []),
-        requires=_requires(g), **topics)
+        requires=_requires(g), states=_states(g.get('states')), **topics)
+
+
+def _states(d: Mapping[str, Any] | None) -> dict[str, dict[str, float | str]]:
+    return {name: {j: v if isinstance(v, str) else float(v) for j, v in (joints or {}).items()}
+            for name, joints in (d or {}).items()}
 
 
 def _opt_float(value: Any) -> float | None:

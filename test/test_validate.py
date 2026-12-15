@@ -221,3 +221,21 @@ def test_diff_drive_context_rules(diffbot):
     assert any('wheel_radius must be a positive' in e for e in mutated(
         diffbot, lambda d: d['mobile_base']['controllers'][0].update(
             interface='group', wheel_radius=-1)))
+
+
+@pytest.mark.parametrize('states, msg', [
+    ({'open': {'joint_1': 'top'}}, "must be a number or 'upper' / 'lower'"),
+    ({'open': {'nope_joint': 0.1}}, 'is not a commanded joint of the group'),
+    ({'open': {}}, 'must be a non-empty mapping'),
+    ([0.1], 'must be a mapping of state name'),
+])
+def test_group_states_rules(states, msg):
+    data = yaml.safe_load((DATA / 'minimal.robot.yaml').read_text())
+    data['groups'][0]['states'] = states
+    assert any(msg in e for e in errors_of(data)), errors_of(data)
+
+
+def test_group_states_valid():
+    data = yaml.safe_load((DATA / 'minimal.robot.yaml').read_text())
+    data['groups'][0]['states'] = {'open': {'joint_1': 'upper', 'joint_2': -0.5}, 'close': {'joint_1': 0}}
+    assert errors_of(data) == []

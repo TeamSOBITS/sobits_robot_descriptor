@@ -8,7 +8,8 @@ urdf:
 base_frame: world
 joint_states_topic: joint_states
 groups:
-  - {name: hand_left, controller: hand_left_controller, requires: {side: left}, joints: [left_finger_joint]}
+  - {name: hand_left, controller: hand_left_controller, requires: {side: left}, joints: [left_finger_joint],
+     states: {open: {left_finger_joint: upper}, close: {left_finger_joint: 0}}}
   - {name: hand_right, controller: hand_right_controller, requires: {side: right}, joints: [right_finger_joint]}
   - name: hand_right_b
     controller: hand_right_b_controller

@@ -23,6 +23,8 @@ def test_left_hand_by_reference(hands_env):
     (ee,) = d.ee
     assert (ee.name, ee.ee_link, ee.reference_frame) == ('left', 'hand_left_end_effector_link', 'torso_link')
     assert ee.control.group == 'arm_left'
+    # the hand's group states come with its group
+    assert d.group('hand_left').states == {'open': {'left_finger_joint': 'upper'}, 'close': {'left_finger_joint': 0.0}}
 
 
 def test_side_args_and_variant_pass_through(hands_env):

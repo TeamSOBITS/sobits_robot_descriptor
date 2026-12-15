@@ -50,7 +50,7 @@ _STREAM_KEYS = {'frame', 'raw_topic', 'compressed_topic', 'info_topic',
 _ENTRY_KEYS = {
     'group': {'name', 'controller', 'interface', 'kind', 'joints',
               'uncommanded_joints', 'command_topic', 'command_action',
-              'state_topic', 'requires'},
+              'state_topic', 'requires', 'states'},
     'base controller': {'name', 'controller', 'interface', 'kind', 'joints',
                         'command_topic', 'wheel_radius', 'wheel_separation',
                         'left_joints', 'right_joints'},
@@ -158,6 +158,26 @@ class _Checker:
             if k not in urdf_args:
                 self.warn(f'{where}: requires key {k!r} is not in urdf.args '
                           '(entry is dropped unless the caller passes it)')
+
+    def group_states(self, g: Mapping[str, Any], where: str) -> None:
+        """states: {name: {commanded joint: number | 'upper' | 'lower'}}."""
+        states = g.get('states')
+        if states is None:
+            return
+        if not isinstance(states, Mapping):
+            self.err(f'{where}.states must be a mapping of state name -> joint positions')
+            return
+        joints = g.get('joints') if isinstance(g.get('joints'), list) else []
+        for name, pos in states.items():
+            w = f'{where}.states.{name}'
+            if not isinstance(pos, Mapping) or not pos:
+                self.err(f'{w}: must be a non-empty mapping of joint -> position')
+                continue
+            for j, v in pos.items():
+                if j not in joints:
+                    self.err(f'{w}: {j!r} is not a commanded joint of the group')
+                if isinstance(v, bool) or not (isinstance(v, (int, float)) or v in ('upper', 'lower')):
+                    self.err(f"{w}.{j}: {v!r} must be a number or 'upper' / 'lower' (URDF limit)")
 
     def joints_list(self, value: Any, where: str, required: bool) -> list[str]:
         if value is None:
@@ -277,6 +297,7 @@ class _Checker:
                   f'{w} uncommanded_joints')
             for k in ('command_topic', 'command_action', 'state_topic'):
                 self.topic(f'{w}.{k}', g.get(k), required=False)
+            self.group_states(g, w)
 
         # same name with different `requires` = variants of one group, not duplicates
         ctrl_names = [g['name'] + (f' {sorted(g["requires"].items())}'

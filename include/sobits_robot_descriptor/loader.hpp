@@ -115,6 +115,8 @@ struct GroupSpec
   std::string command_action;  // empty for interface "group"
   std::string state_topic;
   Args requires_;  // `requires` is a C++20 keyword
+  // named joint positions (SRDF group_state): the YAML text, a number or "upper" / "lower" (URDF limit)
+  std::map<std::string, std::map<std::string, std::string>> states;
 };
 
 struct BaseControllerSpec
@@ -543,6 +545,12 @@ inline RobotDescriptor load_file(
       s.command_action = str(g, "command_action",
           grp ? "" : s.controller + "/follow_joint_trajectory");
       s.state_topic = str(g, "state_topic", grp ? "" : s.controller + "/controller_state");
+      if (const YAML::Node st = g["states"]; st && st.IsMap()) {
+        for (const auto & e : st) {
+          auto & pos = s.states[e.first.as<std::string>()];
+          for (const auto & j : e.second) {pos[j.first.as<std::string>()] = j.second.as<std::string>();}
+        }
+      }
       r.groups.push_back(std::move(s));
     }
 

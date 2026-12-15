@@ -175,6 +175,8 @@ TEST(Loader, EndEffectorsByReference)
   EXPECT_EQ(d.ee[0].ee_link, "hand_left_end_effector_link");
   EXPECT_EQ(d.ee[0].reference_frame, "torso_link");
   EXPECT_EQ(d.ee[0].control->group, "arm_left");
+  EXPECT_EQ(d.groups.back().states.at("open").at("left_finger_joint"), "upper");
+  EXPECT_EQ(d.groups.back().states.at("close").at("left_finger_joint"), "0");
 
   const auto both = srd::load_file(armed, "", {{"hand_right_type", "gripper"}});
   EXPECT_EQ(both.groups.back().name, "hand_right_b");
