@@ -28,7 +28,7 @@ optional frame prefix (`frame()`).
 | `base_frame` | link | required |
 | `odom_frame` | frame | default `odom` |
 | `joint_states_topic` | topic | required |
-| `groups[]` | `{name, controller, interface?, kind?, joints, uncommanded_joints?, command_topic?, command_action?, state_topic?}` | `interface`: `trajectory` (default) \| `group`; `kind`: `position` (default) \| `velocity`; `uncommanded_joints`: mimic joints published but never commanded |
+| `groups[]` | `{name, controller, interface?, kind?, joints, uncommanded_joints?, command_topic?, command_action?, state_topic?, states?}` | `interface`: `trajectory` (default) \| `group`; `kind`: `position` (default) \| `velocity`; `uncommanded_joints`: mimic joints published but never commanded; `states`: named joint positions `{name: {joint: value}}` (SRDF group_state, e.g. a hand's `open` / `close`), value = a number or `upper` / `lower` (the URDF limit) |
 | `mobile_base` | `{command_topic, odom_topic, has_vel_x/y/z/theta, controllers[]}` | optional; `controllers[] {name, controller, interface? (default group), kind?, joints, command_topic?, wheel_radius?, wheel_separation?, left_joints?, right_joints?}` hold the wheel joints; `interface` also accepts `diff_drive` here (see below) |
 | `sensors.cameras[]` | `{name, frame, model?, color?, depth?, requires?}` | `frame` = mount link; at least one stream |
 | stream (`color`/`depth`) | `{frame, raw_topic, compressed_topic?, info_topic, encoding?, width?, height?, fps?, points_topic?, range_m?}` | `frame` = optical frame; `range_m: [min, max]` |

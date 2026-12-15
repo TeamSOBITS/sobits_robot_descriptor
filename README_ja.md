@@ -28,7 +28,7 @@
 | `base_frame` | link | 必須 |
 | `odom_frame` | frame | デフォルト `odom` |
 | `joint_states_topic` | topic | 必須 |
-| `groups[]` | `{name, controller, interface?, kind?, joints, uncommanded_joints?, command_topic?, command_action?, state_topic?}` | `interface`: `trajectory` (デフォルト) \| `group`；`kind`: `position` (デフォルト) \| `velocity`；`uncommanded_joints`: 模倣ジョイント（公開されるが命令されない） |
+| `groups[]` | `{name, controller, interface?, kind?, joints, uncommanded_joints?, command_topic?, command_action?, state_topic?, states?}` | `interface`: `trajectory` (デフォルト) \| `group`；`kind`: `position` (デフォルト) \| `velocity`；`uncommanded_joints`: 模倣ジョイント（公開されるが命令されない）；`states`: 名前付きジョイント位置 `{name: {joint: value}}`（SRDF group_state、例: ハンドの `open` / `close`）、値は数値または `upper` / `lower`（URDF の制限値） |
 | `mobile_base` | `{command_topic, odom_topic, has_vel_x/y/z/theta, controllers[]}` | オプショナル；`controllers[] {name, controller, interface? (デフォルト group), kind?, joints, command_topic?, wheel_radius?, wheel_separation?, left_joints?, right_joints?}` はホイール関連ジョイント；ここでのみ `interface: diff_drive` も可（下記参照） |
 | `sensors.cameras[]` | `{name, frame, model?, color?, depth?, requires?}` | `frame` = マウントリンク；少なくとも1つのストリーム |
 | stream (`color`/`depth`) | `{frame, raw_topic, compressed_topic?, info_topic, encoding?, width?, height?, fps?, points_topic?, range_m?}` | `frame` = 光学フレーム；`range_m: [min, max]` |
