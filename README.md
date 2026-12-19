@@ -5,7 +5,10 @@
 One hand-written `<robot>.robot.yaml` per robot, owned by the robot's description
 package (`<robot>_description/config/<robot>.robot.yaml`), read by every SOBITS tool
 (`urdf2usd_ros`, `sobits_viz`, `sobits_vla_tools`, `sobits_teleop`) through this
-package. Tools keep only their own parameters, keyed by descriptor names.
+package. Tools keep only their own parameters, keyed by descriptor names. Hand packages
+own their hand's descriptor and floating rig the same way (e.g.
+`en02_op_description/config/en02_op.robot.yaml`, `en02_op_floating.robot.yaml`); robots
+reference the hand through `end_effectors`.
 
 - Python loader + validator (`yaml` and stdlib only; no `rclpy`)
 - Header-only C++17 loader (`yaml-cpp` only)
@@ -28,13 +31,13 @@ optional frame prefix (`frame()`).
 | `base_frame` | link | required |
 | `odom_frame` | frame | default `odom` |
 | `joint_states_topic` | topic | required |
-| `groups[]` | `{name, controller, interface?, kind?, joints, uncommanded_joints?, command_topic?, command_action?, state_topic?, states?}` | `interface`: `trajectory` (default) \| `group`; `kind`: `position` (default) \| `velocity`; `uncommanded_joints`: mimic joints published but never commanded; `states`: named joint positions `{name: {joint: value}}` (SRDF group_state, e.g. a hand's `open` / `close`), value = a number or `upper` / `lower` (the URDF limit) |
+| `groups[]` | `{name, controller, interface?, kind?, joints, uncommanded_joints?, command_topic?, command_action?, state_topic?, states?, requires?}` | `interface`: `trajectory` (default) \| `group`; `kind`: `position` (default) \| `velocity`; `uncommanded_joints`: mimic joints published but never commanded; `states`: named joint positions `{name: {joint: value}}` (SRDF group_state, e.g. a hand's `open` / `close`), value = a number or `upper` / `lower` (the URDF limit) |
 | `mobile_base` | `{command_topic, odom_topic, has_vel_x/y/z/theta, controllers[]}` | optional; `controllers[] {name, controller, interface? (default group), kind?, joints, command_topic?, wheel_radius?, wheel_separation?, left_joints?, right_joints?}` hold the wheel joints; `interface` also accepts `diff_drive` here (see below) |
 | `sensors.cameras[]` | `{name, frame, model?, color?, depth?, requires?}` | `frame` = mount link; at least one stream |
 | stream (`color`/`depth`) | `{frame, raw_topic, compressed_topic?, info_topic, encoding?, width?, height?, fps?, points_topic?, range_m?}` | `frame` = optical frame; `range_m: [min, max]` |
 | `sensors.lidars[]` | `{name, frame, scan_topic, points_topic?, merged_from?, requires?}` | `merged_from` names other lidars |
 | `sensors.imus[]` | `{name, frame, topic, requires?}` | |
-| `*.requires` | `{xacro_arg: value}` | sensor entry exists only when every key equals `urdf.args` merged with caller overrides (case-insensitive; `true/yes/on` and `false/no/off` compare as booleans) |
+| `*.requires` | `{xacro_arg: value}` | a sensor, group or `ee` entry exists only when every key equals `urdf.args` merged with caller overrides (case-insensitive; `true/yes/on` and `false/no/off` compare as booleans) |
 | `ee[]` | `{name, ee_link, reference_frame?, control?, requires?}` | the TCP; `reference_frame` defaults to `base_frame`; `control {group, command_frame, enable_topic}`, `group` must be a group name |
 | `end_effectors[]` | `{side, type \| type_arg, args?, ee?}` | a hand per side by reference: the hand descriptor `type` (or the one the urdf arg `type_arg` names; `none` = no hand) is read with `side` and `args` (`{hand_arg: robot_arg}`), and its groups, cameras and `ee` for that side are added. The TCP is the hand's only; `ee {reference_frame?, control?}` adds the robot's part (a robot `ee[]` of the same name is an error) |
 | `excluded_joints[]` | joint names | explicit extras; `all_excluded_joints` adds every `mobile_base.controllers[].joints` |
@@ -72,7 +75,9 @@ keys to the consumer config.
    `<dir>/<id>.robot.yaml` and `<dir>/<id>/<id>.robot.yaml`)
 3. ament index: `share/<id>_description/config/<id>.robot.yaml` (Python only)
 4. `AMENT_PREFIX_PATH`, then `COLCON_PREFIX_PATH` (merged and isolated installs)
-5. `search_dirs` (same probes as 2)
+5. `config/<id>.robot.yaml` of any package under those prefixes (descriptors outside
+   `<id>_description`, e.g. a hand package's floating rig `en02_op_floating`)
+6. `search_dirs` (same probes as 2)
 
 Otherwise `DescriptorError` (C++: `std::runtime_error`) lists every candidate tried.
 
@@ -143,7 +148,9 @@ in at most one group / base controller / uncommanded list, `interface`/`kind` va
 (`diff_drive` only in `mobile_base.controllers`, with the rules above),
 relative topics, every camera has a stream and every stream a frame and a topic,
 `ee.control.group` and `merged_from` resolve, `requires` keys in `urdf.args`
-(warning), `excluded_joints` not in a group or a `diff_drive` controller, no `<...>` placeholders left.
+(warning), `excluded_joints` not in a group or a `diff_drive` controller, `groups[].states` set only
+the group's commanded joints (a number or `upper` / `lower`), `end_effectors[]` has `side` left/right
+and exactly one of `type` / `type_arg` (a `urdf.args` key), no `<...>` placeholders left.
 
 `new_robot` fills `robot_id`/`namespace`/`description_package` from the template and
 prints the remaining placeholders plus the CMake install line. Outside ROS the same
